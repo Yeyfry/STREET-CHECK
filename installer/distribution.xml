@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>STREET CHECK</title>
+    <organization>com.theheadquarters</organization>
+    <welcome file="welcome.html" mime-type="text/html"/>
+    <conclusion file="done.html" mime-type="text/html"/>
+    <options customize="always" require-scripts="false" hostArchitectures="arm64,x86_64" rootVolumeOnly="true"/>
+    <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+    <volume-check><allowed-os-versions><os-version min="10.15"/></allowed-os-versions></volume-check>
+    <choices-outline>
+        <line choice="vst3"/>
+        <line choice="au"/>
+        <line choice="aax"/>
+    </choices-outline>
+    <choice id="vst3" title="VST3" description="FL Studio, Ableton Live, Cubase, Studio One, Reaper."><pkg-ref id="com.theheadquarters.streetcheck.vst3"/></choice>
+    <choice id="au" title="Audio Unit (AU)" description="Logic Pro, GarageBand, Ableton Live."><pkg-ref id="com.theheadquarters.streetcheck.au"/></choice>
+    <choice id="aax" title="AAX (Pro Tools Developer)" start_selected="false" description="Sin firma PACE: el Pro Tools normal no lo abre todavía."><pkg-ref id="com.theheadquarters.streetcheck.aax"/></choice>
+    <pkg-ref id="com.theheadquarters.streetcheck.vst3" version="@VER@">vst3.pkg</pkg-ref>
+    <pkg-ref id="com.theheadquarters.streetcheck.au" version="@VER@">au.pkg</pkg-ref>
+    <pkg-ref id="com.theheadquarters.streetcheck.aax" version="@VER@">aax.pkg</pkg-ref>
+</installer-gui-script>

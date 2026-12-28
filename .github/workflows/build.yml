@@ -1,0 +1,167 @@
+name: Build STREET CHECK
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'preview/**', 'tools/**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:        # botón "Run workflow" en la pestaña Actions
+    inputs:
+      mac_runner:
+        description: Equipo para macOS (cambia de opción si uno se queda en cola)
+        type: choice
+        default: macos-15-intel
+        options: [macos-15-intel, macos-26-intel, macos-15, macos-latest]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}-${{ inputs.mac_runner || 'push' }}
+  cancel-in-progress: true
+
+env:
+  OUT: build/StreetCheck_artefacts/Release
+
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      # CMake descarga JUCE 8.0.12, que incluye los SDK de VST3 y AAX: no hay nada que instalar.
+      - name: Configurar
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+      - name: Compilar
+        run: cmake --build build --config Release --parallel 4
+      - name: Pruebas de audio
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Validar VST3 con pluginval
+        run: |
+          curl -fsSL --retry 3 -o pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip
+          7z x -y pluginval.zip > /dev/null
+          ./pluginval.exe --strictness-level 8 --timeout-ms 300000 --validate-in-process --validate "$PWD/$OUT/VST3/STREET CHECK.vst3"
+
+      - name: Comprobar AAX
+        run: test -f "$OUT/AAX/STREET CHECK.aaxplugin/Contents/x64/STREET CHECK.aaxplugin"
+
+      - name: Crear instalador .exe
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          $ver = [regex]::Match((Get-Content CMakeLists.txt -Raw), 'project\(StreetCheck VERSION ([\d.]+)').Groups[1].Value
+          & $iscc "/DAppVersion=$ver" "/DBuildDir=$PWD\$($env:OUT -replace '/','\')" installer\StreetCheck.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup falló" }
+
+      - name: Probar instalador (instala, valida y desinstala)
+        shell: pwsh
+        run: |
+          $setup = "$PWD\dist-installer\STREET-CHECK-Instalador-Windows.exe"
+          $vst3  = "$env:CommonProgramFiles\VST3\STREET CHECK.vst3"
+          $aax   = "$env:CommonProgramFiles\Avid\Audio\Plug-Ins\STREET CHECK.aaxplugin"
+          function Setup($extra) {
+            $p = Start-Process $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=setup.log $extra" -Wait -PassThru
+            if ($p.ExitCode -ne 0) { Get-Content setup.log; throw "El instalador devolvió $($p.ExitCode)" }
+          }
+          Setup ''
+          if (-not (Test-Path "$vst3\Contents\x86_64-win\STREET CHECK.vst3")) { throw "No se instaló el VST3" }
+          if (Test-Path $aax) { throw "El AAX no debe instalarse si no se elige" }
+          Setup '/TYPE=full'        # segunda pasada: actualizar encima y añadir AAX
+          if (-not (Test-Path "$aax\Contents\x64\STREET CHECK.aaxplugin")) { throw "No se instaló el AAX" }
+          if ((Get-FileHash "$vst3\Contents\x86_64-win\STREET CHECK.vst3").Hash -ne (Get-FileHash "$env:OUT\VST3\STREET CHECK.vst3\Contents\x86_64-win\STREET CHECK.vst3").Hash) { throw "El archivo instalado no coincide" }
+          $p = Start-Process .\pluginval.exe "--strictness-level 5 --validate-in-process --validate `"$vst3`"" -Wait -PassThru -NoNewWindow
+          if ($p.ExitCode -ne 0) { throw "pluginval rechazó el plugin instalado" }
+          $un = Get-ChildItem "$env:ProgramFiles\STREET CHECK\unins*.exe" | Select-Object -First 1
+          Start-Process $un.FullName '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
+          Start-Sleep 5
+          if ((Test-Path $vst3) -or (Test-Path $aax)) { throw "La desinstalación dejó archivos" }
+          Write-Host "Instalar, actualizar, cargar y desinstalar: correcto"
+
+      - name: Subir instalador .exe
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist-installer/STREET-CHECK-Instalador-Windows.exe
+          archive: false            # se descarga el .exe directo, sin .zip
+          if-no-files-found: error
+
+  macos:
+    name: macOS
+    runs-on: ${{ inputs.mac_runner || 'macos-15-intel' }}      # siempre genera binario universal
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar
+        run: cmake -S . -B build -G Xcode "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+      - name: Compilar
+        run: |
+          set -o pipefail
+          cmake --build build --config Release --parallel 4 -- -quiet
+      - name: Pruebas de audio
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Firma local y arquitecturas
+        run: |
+          for b in "VST3/STREET CHECK.vst3" "AU/STREET CHECK.component" "AAX/STREET CHECK.aaxplugin"; do
+            codesign --force --deep --sign - "$OUT/$b"
+            codesign --verify --deep --strict "$OUT/$b"
+            archs=$(lipo -archs "$OUT/$b/Contents/MacOS/STREET CHECK")
+            echo "$b: $archs"
+            [[ "$archs" == *arm64* && "$archs" == *x86_64* ]]
+          done
+
+      - name: Validar VST3 con pluginval
+        run: |
+          curl -fsSL --retry 3 -o pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip
+          ditto -x -k pluginval.zip .
+          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 8 --timeout-ms 300000 --validate-in-process --validate "$PWD/$OUT/VST3/STREET CHECK.vst3"
+
+      - name: Crear instalador .pkg
+        run: |
+          VER=$(sed -nE 's/^project\(StreetCheck VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)
+          installer/build-pkg.sh "$OUT" "$VER" dist-installer/STREET-CHECK-Instalador-macOS.pkg
+
+      - name: Probar instalador e instalar AU
+        run: |
+          sudo installer -pkg dist-installer/STREET-CHECK-Instalador-macOS.pkg -target /
+          test -d "/Library/Audio/Plug-Ins/VST3/STREET CHECK.vst3"
+          test -d "/Library/Audio/Plug-Ins/Components/STREET CHECK.component"
+          if [ -e "/Library/Application Support/Avid/Audio/Plug-Ins/STREET CHECK.aaxplugin" ]; then echo "El AAX no debe instalarse si no se elige"; exit 1; fi
+          codesign --verify --deep --strict "/Library/Audio/Plug-Ins/Components/STREET CHECK.component"
+          pkgutil --expand dist-installer/STREET-CHECK-Instalador-macOS.pkg /tmp/pkgcheck
+          lsbom -s /tmp/pkgcheck/aax.pkg/Bom | grep -q "STREET CHECK.aaxplugin/Contents/MacOS/STREET CHECK"
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          sleep 3
+
+      - name: Validar AU con auval
+        run: auval -v aufx Stck Thhq
+
+      - name: Subir instalador .pkg
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist-installer/STREET-CHECK-Instalador-macOS.pkg
+          archive: false
+          if-no-files-found: error
+
+  # Al subir una etiqueta (v1.0.0) crea además una Release permanente con los dos instaladores
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: in
+      - run: gh release create "$GITHUB_REF_NAME" $(find in -type f \( -name '*.exe' -o -name '*.pkg' \)) --repo "$GITHUB_REPOSITORY" --title "STREET CHECK $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
