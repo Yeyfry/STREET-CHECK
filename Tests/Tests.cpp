@@ -3,6 +3,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <iostream>
 #include <new>
+#include <thread>
 
 // Cuenta reservas de memoria hechas mientras el "hilo de audio" procesa: deben ser cero.
 static thread_local bool watching = false;
@@ -355,6 +356,38 @@ void testPlugin()
     check (! p.engine.analyzer.wantsAudio(), "Al cerrar vuelve a pausarse");
 }
 
+/** Un DAW real: el audio corre en su hilo mientras la ventana se abre, se dibuja y cambia todo. */
+void testThreads()
+{
+    std::cout << "Audio y ventana a la vez" << std::endl;
+    StreetCheckProcessor p;  p.setPlayConfigDetails (2, 2, SR, 256);  p.prepareToPlay (SR, 256);
+    std::atomic<bool> quit { false };  std::atomic<int> blocks { 0 };  std::atomic<bool> finite { true };
+    std::thread audio ([&]
+    {
+        const auto src = beat (0.5f, 256 * 200);  MidiBuffer m;
+        while (! quit)
+        {
+            Buf v (2, 256);  const int k = blocks % 200;  for (int c = 0; c < 2; ++c) v.copyFrom (c, 0, src, c, k * 256, 256);
+            p.processBlock (v, m);  if (! std::isfinite (v.getMagnitude (0, 256))) finite = false;
+            ++blocks;  Thread::sleep (1);
+        }
+    });
+    Random r (5);
+    for (int k = 0; k < 6; ++k)
+    {
+        std::unique_ptr<AudioProcessorEditor> ed (p.createEditor());  auto* e = dynamic_cast<StreetCheckEditor*> (ed.get());
+        for (int i = 0; i < 12; ++i)
+        {
+            p.applyFactoryPreset (r.nextInt (13));  p.setFromGui (id::mode, (float) (i % 2));  p.setFromGui (id::eqDb[i % 5], r.nextFloat() * 12 - 6);
+            p.setFromGui (id::sim, r.nextInt (4) > 0 ? 1.0f : 0.0f);  e->advance (0.03f);  Thread::sleep (12);
+        }
+        p.matchToTarget();
+        MemoryBlock b;  p.getStateInformation (b);  p.setStateInformation (b.getData(), (int) b.getSize());
+    }
+    quit = true;  audio.join();
+    check (finite && blocks > 200, "Sin fallos", String (blocks.load()) + " bloques");
+}
+
 //==============================================================================
 void shots (const File& dir)
 {
@@ -404,7 +437,8 @@ int main (int argc, char** argv)
 {
     ScopedJuceInitialiser_GUI gui;
     if (argc == 3 && String (argv[1]) == "--irs") { exportImpulses (File::getCurrentWorkingDirectory().getChildFile (String (argv[2]))); return 0; }
-    if (argc < 3) { testTone(); testDevices(); testNoise(); testSafety(); testClicks(); testAnalyzer(); testRobust(); testPlugin(); }
+    if (argc == 2 && String (argv[1]) == "--threads") { testThreads(); return failures; }
+    if (argc < 3) { testTone(); testDevices(); testNoise(); testSafety(); testClicks(); testAnalyzer(); testRobust(); testPlugin(); testThreads(); }
     if (argc > 1) shots (File::getCurrentWorkingDirectory().getChildFile (String (argv[1])));
     std::cout << (failures == 0 ? "\nTODO CORRECTO" : "\nFALLOS: " + String (failures)) << std::endl;
     return failures == 0 ? 0 : 1;
