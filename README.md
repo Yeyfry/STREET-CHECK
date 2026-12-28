@@ -26,6 +26,10 @@ Los artefactos caducan a los 90 días. Para recompilar: **Actions › Build STRE
 
 El AAX se compila y va dentro de los dos instaladores, desmarcado. El Pro Tools normal **solo abre plugins AAX firmados con PACE**, y esa firma la concede Avid al dueño del plugin. Hasta tenerla, este AAX solo abre en **Pro Tools Developer**. Pasos: crear cuenta en [developer.avid.com](https://developer.avid.com/aax/), pedir acceso a Pro Tools Developer y solicitar las herramientas de firma.
 
+## Probarlo en el navegador
+
+Descarga `preview/index.html` y ábrelo: es un solo archivo, sin instalar nada. Trae un loop y también puedes cargar tu mezcla. Usa las mismas respuestas de los equipos que el plugin.
+
 ## Antes de exportar
 
 El aviso de la cabecera está siempre a la vista, en los dos modos:

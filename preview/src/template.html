@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>STREET CHECK</title>
+<meta name="claude:search" content="Vista previa interactiva del plugin de audio STREET CHECK de THE HEADQUARTERS: escucha tu mezcla en un auto, teléfono, TV, bocina Bluetooth, portátil o club, con ruido ambiente, balance tonal, LUFS, fase, Mid/Side y EQ.">
+<style>
+@font-face{font-family:StreetPanel;font-weight:400;src:url(data:font/ttf;base64,{{StreetPanel-Regular.ttf}})}
+@font-face{font-family:StreetPanel;font-weight:500;src:url(data:font/ttf;base64,{{StreetPanel-Medium.ttf}})}
+@font-face{font-family:StreetPanel;font-weight:700;src:url(data:font/ttf;base64,{{StreetPanel-Bold.ttf}})}
+*{box-sizing:border-box}
+body{margin:0;background:#0d1116;color:#e9e6ea;font:400 16px/1.45 StreetPanel,Arial,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px 0 24px}
+.wrap{width:100%;overflow-x:auto}
+.stage{position:relative;width:100%;min-width:720px;max-width:min(1500px,calc((100vh - 130px)*1.696));margin:0 auto}
+canvas{display:block;width:100%;aspect-ratio:1128/665;touch-action:pan-x;outline:none;user-select:none;-webkit-user-select:none}
+.pop{position:absolute;z-index:3;background:#1a2027;border:1px solid #4b5561;border-radius:5px;padding:4px;box-shadow:0 10px 30px #000b;display:flex;flex-direction:column;max-height:80%;overflow:auto}
+.pop button{all:unset;cursor:pointer;padding:7px 12px;border-radius:3px;font-size:15px;white-space:nowrap}
+.pop button:hover,.pop button:focus-visible{background:#b42d66}
+.bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding:0 12px}
+.bar button{font:500 16px StreetPanel,Arial,sans-serif;color:#fff;background:#2b323a;border:1px solid #59636e;border-radius:6px;padding:12px 18px;cursor:pointer}
+.bar #play{background:#d42a70;border-color:#ff8db5}
+.bar button:hover{filter:brightness(1.15)}.bar button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#status{margin:0;padding:0 16px;font-size:15px;color:#b9c1c9;text-align:center}
+#swipe{display:none;margin:0;font-size:15px;color:#b9c1c9}@media(max-width:719px){#swipe{display:block}}
+#art,input[type=file]{display:none}
+</style>
+</head>
+<body>
+<p id="swipe">Desliza el panel hacia los lados para verlo completo.</p>
+<div class="wrap"><div class="stage"><canvas id="rack" width="1128" height="665" tabindex="0" role="application" aria-label="Panel de STREET CHECK. Ctrl+Z: deshacer."></canvas></div></div>
+<div class="bar"><button id="play">▶ Escuchar loop</button><button id="file">Probar con mi audio</button></div>
+<p id="status">Pulsa Escuchar loop o carga tu propia mezcla. Con audífonos se nota mejor.</p>
+<input type="file" id="af" accept="audio/*">
+<div id="art"><img data-k="a" alt="" src="data:image/jpeg;base64,{{bg_a.jpg}}"><img data-k="b" alt="" src="data:image/jpeg;base64,{{bg_b.jpg}}"><img data-k="d0" alt="" src="data:image/jpeg;base64,{{dev0.jpg}}"><img data-k="d1" alt="" src="data:image/jpeg;base64,{{dev1.jpg}}"><img data-k="d2" alt="" src="data:image/jpeg;base64,{{dev2.jpg}}"><img data-k="d3" alt="" src="data:image/jpeg;base64,{{dev3.jpg}}"><img data-k="d4" alt="" src="data:image/jpeg;base64,{{dev4.jpg}}"><img data-k="d5" alt="" src="data:image/jpeg;base64,{{dev5.jpg}}"><img data-k="d6" alt="" src="data:image/jpeg;base64,{{dev6.jpg}}"></div>
+<script id="irs" type="text/plain">{{irs.bin}}</script>
+<script id="dsp">{{dsp.js}}</script>
+<script>{{ui.js}}</script>
+</body>
+</html>

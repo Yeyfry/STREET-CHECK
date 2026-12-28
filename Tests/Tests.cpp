@@ -385,9 +385,25 @@ void shots (const File& dir)
 }
 } // namespace
 
+/** Exporta las IR de fábrica para la vista previa web: así el navegador usa exactamente las mismas. */
+void exportImpulses (const File& f)
+{
+    f.deleteFile();  FileOutputStream o (f);
+    for (int d = 1; d < street::kDevices; ++d)
+    {
+        const auto ir = street::synthesise (d, 48000);
+        const int n = ir->fromLeft.getNumSamples();
+        const float peak = jmax (ir->fromLeft.getMagnitude (0, n), ir->fromRight.getMagnitude (0, n));
+        o.writeInt (n);  o.writeFloat (peak);
+        for (float v : ir->response) o.writeFloat (v);
+        for (auto* b : { &ir->fromLeft, &ir->fromRight }) for (int c = 0; c < 2; ++c) for (int i = 0; i < n; ++i) o.writeShort ((short) roundToInt (b->getSample (c, i) / peak * 32767.0f));
+    }
+}
+
 int main (int argc, char** argv)
 {
     ScopedJuceInitialiser_GUI gui;
+    if (argc == 3 && String (argv[1]) == "--irs") { exportImpulses (File::getCurrentWorkingDirectory().getChildFile (String (argv[2]))); return 0; }
     if (argc < 3) { testTone(); testDevices(); testNoise(); testSafety(); testClicks(); testAnalyzer(); testRobust(); testPlugin(); }
     if (argc > 1) shots (File::getCurrentWorkingDirectory().getChildFile (String (argv[1])));
     std::cout << (failures == 0 ? "\nTODO CORRECTO" : "\nFALLOS: " + String (failures)) << std::endl;

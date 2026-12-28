@@ -554,7 +554,7 @@ void Cards::tonal (Graphics& g)
         static const std::array<std::tuple<const char*, float, float>, 6> parts {{ { "sub", 30.f, 60.f }, { "bass", 60.f, 200.f }, { "low-mid", 200.f, 500.f }, { "mid", 500.f, 2000.f }, { "high-mid", 2000.f, 7000.f }, { "air", 7000.f, 14000.f } }};
         float worst = 0; const char* name = "";
         for (const auto& [n, lo, hi] : parts) if (const float v = bandMean (mix.dev, lo, hi); std::abs (v) > std::abs (worst)) { worst = v; name = n; }
-        hint = std::abs (worst) < 1.0f ? String ("(No changes needed)") : "(" + String (std::abs (worst) < 2.5f ? "Small " : "") + name + (worst > 0 ? " cut" : " lift") + " needed)";
+        hint = std::abs (worst) < 1.0f ? String ("(No changes needed)") : "(" + String (std::abs (worst) < 2.5f ? "Small " : "") + name + (worst > 0 ? " cut" : " lift") + (std::abs (worst) < 2.5f ? ")" : " needed)");
     }
     ui.skin.text (g, hint, x, 549, 10.4f, col::dim, Justification::left);
 }
