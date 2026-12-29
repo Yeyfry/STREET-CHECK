@@ -215,7 +215,9 @@ ImpulsePtr synthesise (int device, double sr)
         for (size_t i = 0; i < a.early.size(); ++i)
         {
             Rng r { seed * 31 + (juce::uint32) i * 97 + 5 };
-            tap (delayMs + a.early[i].ms * (1.0 + 0.13 * r()), g * std::pow (10.0, a.early[i].db / 20.0) * (r() > -0.25 ? 1.0 : -1.0));
+            // En dos pasos: el orden en que se evalúan los argumentos cambia de un compilador a otro, y el equipo debe sonar igual en todos
+            const double sign = r() > -0.25 ? 1.0 : -1.0, jitter = 1.0 + 0.13 * r();
+            tap (delayMs + a.early[i].ms * jitter, g * std::pow (10.0, a.early[i].db / 20.0) * sign);
         }
         double z = 0;  const double k = 1.0 - std::exp (-2.0 * pi * a.earlyLp / sr);
         for (auto& v : t) { z += k * (v - z); v = z; }
